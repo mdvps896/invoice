@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getActiveBusinessId } from "@/lib/business";
 import connectToDatabase from "@/lib/db";
 import { sequelize } from "@/lib/db";
-import Invoice, { InvoiceItem, buildItem, invoiceIncludes } from "@/models/Invoice";
+import Invoice, { InvoiceItem, buildItem, invoiceIncludes, recalcInvoice } from "@/models/Invoice";
 import Customer from "@/models/Customer";
 import { validationMessages } from "@/lib/modelHelpers";
 
@@ -199,14 +199,42 @@ export async function PUT(request, { params }) {
       );
     }
 
-    // Update invoice and replace its items atomically
+    // Update the invoice and sync its items atomically. Items that already exist
+    // are updated in place (matched by id) so the payments recorded against
+    // them are kept; removed items take their payments with them.
     await sequelize.transaction(async (transaction) => {
       await existing.update(updateData, { transaction });
-      await InvoiceItem.destroy({ where: { invoiceId: existing.id }, transaction });
-      await InvoiceItem.bulkCreate(
-        itemRows.map((row) => ({ ...row, invoiceId: existing.id })),
-        { transaction, validate: true }
-      );
+
+      const current = await InvoiceItem.findAll({
+        where: { invoiceId: existing.id },
+        order: [["id", "ASC"]],
+        transaction,
+      });
+      const currentIds = new Set(current.map((i) => i.id));
+      const clientSendsIds = items.some((i) => i.id || i._id);
+      const keep = new Set();
+      const plan = itemRows.map((row, idx) => {
+        // clients that send no ids (older app builds): match by position
+        let rid = clientSendsIds ? Number(items[idx].id || items[idx]._id) : current[idx]?.id;
+        if (!currentIds.has(rid) || keep.has(rid)) rid = null;
+        if (rid) keep.add(rid);
+        return { row, rid };
+      });
+
+      const removed = current.filter((i) => !keep.has(i.id)).map((i) => i.id);
+      if (removed.length) {
+        await InvoiceItem.destroy({ where: { id: removed }, individualHooks: true, transaction });
+      }
+      for (const { row, rid } of plan) {
+        if (rid) {
+          await InvoiceItem.update(row, { where: { id: rid }, transaction });
+        } else {
+          await InvoiceItem.create({ ...row, invoiceId: existing.id }, { transaction });
+        }
+      }
+
+      // payments recorded with the Pay button count too
+      if (status !== "paid") await recalcInvoice(existing.id, transaction);
     });
 
     const invoice = await findFullInvoice(id, businessId);

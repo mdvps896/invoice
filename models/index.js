@@ -5,6 +5,6 @@ import Customer from "./Customer";
 import Product from "./Product";
 import CustomSpending from "./CustomSpending";
 import Settings from "./Settings";
-import Invoice, { InvoiceItem } from "./Invoice";
+import Invoice, { InvoiceItem, InvoicePayment } from "./Invoice";
 
-export { Business, User, Customer, Product, CustomSpending, Settings, Invoice, InvoiceItem };
+export { Business, User, Customer, Product, CustomSpending, Settings, Invoice, InvoiceItem, InvoicePayment };

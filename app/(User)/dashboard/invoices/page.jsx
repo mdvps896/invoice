@@ -15,6 +15,7 @@ import {
 } from "react-icons/fa";
 import { useRouter } from "next/navigation";
 import { generateInvoicePDF } from "@/lib/pdfGenerator";
+import PaymentDialog from "@/components/PaymentDialog";
 
 const InvoicesPage = () => {
   const router = useRouter();
@@ -25,6 +26,8 @@ const InvoicesPage = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [downloadingPdf, setDownloadingPdf] = useState(null);
+  const [payInvoiceId, setPayInvoiceId] = useState(null);
+  const payInvoice = invoices.find((i) => i._id === payInvoiceId) || null;
 
   // Fetch invoices from API
   const fetchInvoices = async () => {
@@ -195,6 +198,14 @@ const InvoicesPage = () => {
 
   return (
     <div className="max-w-7xl mx-auto">
+      <PaymentDialog
+        invoice={payInvoice}
+        open={!!payInvoice}
+        onClose={() => setPayInvoiceId(null)}
+        onChange={(inv) =>
+          setInvoices((list) => list.map((i) => (i._id === inv._id ? inv : i)))
+        }
+      />
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6">
         <div>
@@ -333,6 +344,15 @@ const InvoicesPage = () => {
                     </p>
                   </div>
                   <div className="flex items-center space-x-2">
+                    {invoice.status !== "paid" && (
+                      <Button variant="plain"
+                        onClick={() => setPayInvoiceId(invoice._id)}
+                        className="text-purple-600 hover:text-purple-800 p-1"
+                        title="Add Payment"
+                      >
+                        <FaRupeeSign className="w-4 h-4" />
+                      </Button>
+                    )}
                     <Button variant="plain"
                       onClick={() =>
                         router.push(`/dashboard/invoices/${invoice._id}/edit`)

@@ -15,6 +15,7 @@ import {
 } from "react-icons/fa";
 import { useRouter, useParams } from "next/navigation";
 import { generateInvoicePDF } from "@/lib/pdfGenerator";
+import PaymentDialog from "@/components/PaymentDialog";
 
 const ViewInvoice = () => {
   const router = useRouter();
@@ -26,6 +27,7 @@ const ViewInvoice = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [generatingPDF, setGeneratingPDF] = useState(false);
+  const [payOpen, setPayOpen] = useState(false);
 
   useEffect(() => {
     fetchInvoiceData();
@@ -209,6 +211,15 @@ const ViewInvoice = () => {
           </div>
         </div>
         <div className="mt-4 lg:mt-0 flex space-x-3">
+          {invoice.status !== "paid" && (
+            <Button variant="plain"
+              onClick={() => setPayOpen(true)}
+              className="flex items-center px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors"
+            >
+              <FaRupeeSign className="w-4 h-4 mr-2" />
+              Pay
+            </Button>
+          )}
           <Button variant="plain"
             onClick={handleEdit}
             className="flex items-center px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
@@ -226,6 +237,13 @@ const ViewInvoice = () => {
           </Button>
         </div>
       </div>
+
+      <PaymentDialog
+        invoice={invoice}
+        open={payOpen}
+        onClose={() => setPayOpen(false)}
+        onChange={(inv) => setInvoice(inv)}
+      />
 
       {/* Invoice Card */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
@@ -583,6 +601,46 @@ const ViewInvoice = () => {
             </div>
           </div>
         </div>
+
+        {/* Payment history (per service) */}
+        {invoice.items?.some((i) => i.history?.length > 0) && (
+          <div className="p-8 border-b border-gray-200">
+            <h3 className="text-lg font-semibold text-gray-900 mb-4">Payment History</h3>
+            <div className="space-y-5">
+              {invoice.items
+                .filter((i) => i.history?.length > 0)
+                .map((i) => (
+                  <div key={i._id}>
+                    <div className="font-medium text-gray-800 mb-1">{i.description}</div>
+                    <table className="w-full max-w-md text-sm">
+                      <thead>
+                        <tr className="bg-gray-100 text-gray-600">
+                          <th className="text-left px-2 py-1 w-8">#</th>
+                          <th className="text-left px-2 py-1">Date</th>
+                          <th className="text-left px-2 py-1">Type</th>
+                          <th className="text-right px-2 py-1">Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {i.history.map((h, n) => (
+                          <tr key={h.id ?? `a${n}`} className="border-b">
+                            <td className="px-2 py-1">{n + 1}</td>
+                            <td className="px-2 py-1">{h.date ? new Date(h.date).toLocaleDateString("en-IN") : "-"}</td>
+                            <td className="px-2 py-1 capitalize">{(h.method || "-").replace("_", " ")}</td>
+                            <td className="px-2 py-1 text-right">{getCurrencySymbol(invoice.currency)}{h.amount.toFixed(2)}</td>
+                          </tr>
+                        ))}
+                        <tr className="font-semibold">
+                          <td colSpan={3} className="px-2 py-1 text-right">Total Paid:</td>
+                          <td className="px-2 py-1 text-right">{getCurrencySymbol(invoice.currency)}{i.paidAmount.toFixed(2)}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                ))}
+            </div>
+          </div>
+        )}
 
         {/* Totals - UPDATED WITH PAYMENT TRACKING */}
         <div className="p-8 border-b border-gray-200">

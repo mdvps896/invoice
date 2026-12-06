@@ -50,6 +50,8 @@ const EditInvoice = () => {
     includeBankDetails: true, // ADD THIS
   });
 
+  // payments recorded with the Pay button (view only here)
+  const [paymentHistory, setPaymentHistory] = useState([]);
   const [items, setItems] = useState([
     {
       type: "custom",
@@ -245,6 +247,7 @@ const EditInvoice = () => {
 
           return {
             type: "custom",
+            id: item.id,
             description: item.description,
             sacNumber: item.sacNumber || "", // ADD THIS LINE
             quantity: item.quantity?.$numberInt || item.quantity || 1,
@@ -259,6 +262,9 @@ const EditInvoice = () => {
 
         console.log("Populated items:", populatedItems); // Debug log
         setItems(populatedItems);
+        setPaymentHistory(
+          invoice.items.filter((i) => i.history?.length > 0)
+        );
       }
     } catch (err) {
       console.error("Error fetching invoice:", err);
@@ -390,6 +396,7 @@ const EditInvoice = () => {
       // When switching to saved, preserve the description if it exists
       updatedItems[index] = {
         type: "saved",
+        id: updatedItems[index].id,
         productId: "",
         description: updatedItems[index].description || "", // PRESERVE DESCRIPTION
         quantity: updatedItems[index].quantity || 1,
@@ -404,6 +411,7 @@ const EditInvoice = () => {
       // When switching to custom, preserve the description if it exists
       updatedItems[index] = {
         type: "custom",
+        id: updatedItems[index].id,
         description: updatedItems[index].description || "", // PRESERVE DESCRIPTION
         quantity: updatedItems[index].quantity || 1,
         rate: updatedItems[index].rate || 0,
@@ -591,6 +599,7 @@ const EditInvoice = () => {
           formData.billingType === "gst" ? parseFloat(formData.taxRate) : 0,
         paymentMethod: formData.paymentMethod,
         items: validItems.map((item) => ({
+          id: item.id, // keeps payments recorded against this service
           description: item.description,
           sacNumber: item.sacNumber || "", // ADD THIS
           quantity: parseFloat(item.quantity),
@@ -669,6 +678,7 @@ const EditInvoice = () => {
           formData.billingType === "gst" ? parseFloat(formData.taxRate) : 0,
         paymentMethod: formData.paymentMethod,
         items: validItems.map((item) => ({
+          id: item.id, // keeps payments recorded against this service
           description: item.description,
           sacNumber: item.sacNumber || "", // ADD THIS
           quantity: parseFloat(item.quantity),
@@ -1426,8 +1436,65 @@ const EditInvoice = () => {
         </div>
 
         {/* Totals Section */}
-        <div className="p-6 border-b border-gray-200">
-          <div className="max-w-md ml-auto space-y-3">
+        <div className="p-6 border-b border-gray-200 grid grid-cols-1 md:grid-cols-2 gap-8">
+          {/* Payment history (view only) */}
+          <div>
+            {paymentHistory.length > 0 && (
+              <>
+                <h3 className="text-lg font-semibold text-gray-900 mb-3">
+                  Payment History
+                </h3>
+                <div className="space-y-5">
+                  {paymentHistory.map((it) => (
+                    <div key={it.id}>
+                      <div className="font-medium text-gray-800 mb-1">
+                        {it.description}
+                      </div>
+                      <table className="w-full text-sm">
+                        <thead>
+                          <tr className="bg-gray-100 text-gray-600">
+                            <th className="text-left px-2 py-1 w-8">#</th>
+                            <th className="text-left px-2 py-1">Date</th>
+                            <th className="text-left px-2 py-1">Type</th>
+                            <th className="text-right px-2 py-1">Amount</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {it.history.map((h, n) => (
+                            <tr key={h.id ?? `a${n}`} className="border-b">
+                              <td className="px-2 py-1">{n + 1}</td>
+                              <td className="px-2 py-1">
+                                {h.date
+                                  ? new Date(h.date).toLocaleDateString("en-IN")
+                                  : "-"}
+                              </td>
+                              <td className="px-2 py-1 capitalize">
+                                {(h.method || "-").replace("_", " ")}
+                              </td>
+                              <td className="px-2 py-1 text-right">
+                                {getCurrencySymbol(currency)}
+                                {h.amount.toFixed(2)}
+                              </td>
+                            </tr>
+                          ))}
+                          <tr className="font-semibold">
+                            <td colSpan={3} className="px-2 py-1 text-right">
+                              Total Paid:
+                            </td>
+                            <td className="px-2 py-1 text-right">
+                              {getCurrencySymbol(currency)}
+                              {it.paidAmount.toFixed(2)}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+          <div className="w-full space-y-3">
             <div className="flex justify-between text-lg">
               <span className="text-gray-600">Subtotal:</span>
               <span className="font-semibold">
@@ -1518,6 +1585,7 @@ const EditInvoice = () => {
                 </span>
               </div>
             )}
+
           </div>
         </div>
 
